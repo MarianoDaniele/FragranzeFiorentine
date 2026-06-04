@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Analytics Dashboard — Gen 2024 / Mag 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background:#0f1117; color:#e2e8f0; font-size:14px; }
+
+  /* NAV */
+  .nav { background:#1a1d2e; border-bottom:1px solid #2d3154; padding:0 28px; display:flex; align-items:center; gap:0; position:sticky; top:0; z-index:100; }
+  .nav-brand { font-size:15px; font-weight:700; color:#7c6af7; padding:16px 0; margin-right:32px; letter-spacing:.5px; }
+  .nav-tab { padding:16px 18px; font-size:13px; cursor:pointer; border-bottom:3px solid transparent; color:#94a3b8; transition:all .2s; white-space:nowrap; }
+  .nav-tab:hover { color:#e2e8f0; }
+  .nav-tab.active { color:#7c6af7; border-bottom-color:#7c6af7; }
+
+  /* PAGES */
+  .page { display:none; padding:24px 28px; max-width:1400px; margin:0 auto; }
+  .page.active { display:block; }
+
+  /* SECTION TITLE */
+  .section-title { font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#7c6af7; margin-bottom:20px; }
+
+  /* KPI GRID */
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:14px; margin-bottom:28px; }
+  .kpi { background:#1a1d2e; border:1px solid #2d3154; border-radius:10px; padding:18px 16px; }
+  .kpi-label { font-size:11px; color:#64748b; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .kpi-value { font-size:26px; font-weight:800; color:#e2e8f0; line-height:1; }
+  .kpi-sub { font-size:11px; color:#64748b; margin-top:5px; }
+  .kpi.accent { border-color:#7c6af7; background:linear-gradient(135deg,#1a1d2e,#1e1b3a); }
+  .kpi.accent .kpi-value { color:#a78bfa; }
+  .kpi.green .kpi-value { color:#34d399; }
+  .kpi.amber .kpi-value { color:#fbbf24; }
+
+  /* CHART ROW */
+  .chart-row { display:grid; gap:16px; margin-bottom:20px; }
+  .chart-row.cols2 { grid-template-columns:1fr 1fr; }
+  .chart-row.cols3 { grid-template-columns:2fr 1fr 1fr; }
+  .chart-row.cols21 { grid-template-columns:2fr 1fr; }
+  .chart-box { background:#1a1d2e; border:1px solid #2d3154; border-radius:10px; padding:18px; }
+  .chart-box h3 { font-size:12px; font-weight:600; color:#94a3b8; text-transform:uppercase; letter-spacing:1px; margin-bottom:14px; }
+  .chart-box canvas { max-height:260px; }
+
+  /* TABLE */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th { background:#12152a; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:.8px; font-size:10.5px; padding:10px 12px; text-align:left; border-bottom:1px solid #2d3154; }
+  td { padding:9px 12px; border-bottom:1px solid #1e2235; color:#cbd5e1; vertical-align:middle; }
+  tr:hover td { background:#1e2235; }
+  tr:last-child td { border-bottom:none; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+  .badge-champions { background:#312e81; color:#a5b4fc; }
+  .badge-loyal { background:#164e63; color:#67e8f9; }
+  .badge-recent { background:#14532d; color:#86efac; }
+  .badge-promising { background:#3b1e07; color:#fcd34d; }
+  .badge-at-risk { background:#450a0a; color:#fca5a5; }
+  .badge-others { background:#1e293b; color:#94a3b8; }
+
+  /* RFM MATRIX */
+  .rfm-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .rfm-cell { background:#1e2235; border-radius:6px; padding:10px 8px; text-align:center; border:1px solid #2d3154; }
+  .rfm-cell .r-label { font-size:9px; color:#64748b; text-transform:uppercase; letter-spacing:.5px; margin-bottom:4px; }
+  .rfm-cell .r-num { font-size:20px; font-weight:800; }
+  .rfm-cell .r-sub { font-size:9px; color:#64748b; margin-top:2px; }
+
+  /* DONUT WRAPPER */
+  .donut-center { position:relative; }
+  .donut-label { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none; }
+  .donut-label .big { font-size:28px; font-weight:800; color:#e2e8f0; }
+  .donut-label .small { font-size:11px; color:#64748b; }
+
+  /* LEGEND */
+  .legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:11px; color:#94a3b8; }
+  .legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+
+  /* PROGRESS BAR */
+  .prog-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .prog-label { font-size:11px; color:#94a3b8; min-width:130px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .prog-bar-wrap { flex:1; background:#12152a; border-radius:4px; height:8px; }
+  .prog-bar { height:8px; border-radius:4px; background:#7c6af7; }
+  .prog-val { font-size:11px; color:#94a3b8; min-width:60px; text-align:right; }
+
+  @media(max-width:768px) {
+    .chart-row.cols2, .chart-row.cols3, .chart-row.cols21 { grid-template-columns:1fr; }
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .page { padding:16px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">📊 Customer Analytics</div>
+  <div class="nav-tab active" onclick="showPage('overview')">Overview</div>
+  <div class="nav-tab" onclick="showPage('clv')">CLV &amp; Clienti</div>
+  <div class="nav-tab" onclick="showPage('rfm')">Matrice RFM</div>
+  <div class="nav-tab" onclick="showPage('products')">Prodotti &amp; Geo</div>
+</nav>
+
+<!-- ═══════════════ PAGE 1: OVERVIEW ═══════════════ -->
+<div class="page active" id="page-overview">
+  <div class="section-title">Overview — Gen 2024 · Mag 2026</div>
+
+  <div class="kpi-grid">
+    <div class="kpi accent">
+      <div class="kpi-label">Fatturato totale</div>
+      <div class="kpi-value">€ 113.537</div>
+      <div class="kpi-sub">29 mesi analizzati</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Fatturato ricorsivo</div>
+      <div class="kpi-value">€ 34.870</div>
+      <div class="kpi-sub">30,7% del totale</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ordini totali</div>
+      <div class="kpi-value">1.348</div>
+      <div class="kpi-sub">ordini univoci</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Clienti unici</div>
+      <div class="kpi-value">1.151</div>
+      <div class="kpi-sub">identificati per email</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Clienti ricorsivi</div>
+      <div class="kpi-value">121</div>
+      <div class="kpi-sub">10,5% dei clienti</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Valore medio ordine</div>
+      <div class="kpi-value">€ 84</div>
+      <div class="kpi-sub">avg order value</div>
+    </div>
+  </div>
+
+  <div class="chart-row cols21">
+    <div class="chart-box">
+      <h3>Andamento mensile ricavi (€)</h3>
+      <canvas id="chartMonthly"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Fatturato: ricorsivo vs one-time</h3>
+      <div style="position:relative;height:220px;display:flex;align-items:center;justify-content:center;">
+        <canvas id="chartDonut" style="max-height:220px;"></canvas>
+      </div>
+      <div class="legend" style="justify-content:center;">
+        <div class="legend-item"><div class="legend-dot" style="background:#7c6af7"></div>Ricorsivo 30,7%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2d3154"></div>One-time 69,3%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-row cols2">
+    <div class="chart-box">
+      <h3>Segmenti RFM — distribuzione clienti</h3>
+      <canvas id="chartSegBar"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Segmenti RFM — quota ricavo</h3>
+      <canvas id="chartSegPie"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE 2: CLV ═══════════════ -->
+<div class="page" id="page-clv">
+  <div class="section-title">Customer Lifetime Value — Top 20 Clienti</div>
+  <div class="chart-row cols21" style="margin-bottom:20px;">
+    <div class="chart-box">
+      <h3>Top 15 Clienti per ricavo (€)</h3>
+      <canvas id="chartClvBar"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Distribuzione ordini per cliente</h3>
+      <canvas id="chartOrderDist"></canvas>
+    </div>
+  </div>
+  <div class="chart-box">
+    <h3>Top 20 Clienti — Ricavo totale, ordini, giorni attivo</h3>
+    <div class="table-wrap">
+    <table id="tableClv"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE 3: RFM ═══════════════ -->
+<div class="page" id="page-rfm">
+  <div class="section-title">Matrice RFM — Top 20 Clienti con maggiore ricorsività</div>
+
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px;">
+    <div class="chart-box" style="border-color:#7c6af7;">
+      <div style="font-size:10px;color:#7c6af7;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">R — Recency</div>
+      <div style="font-size:11px;color:#94a3b8;">Quante settimane fa ha acquistato l'ultima volta. Score 5 = molto recente.</div>
+    </div>
+    <div class="chart-box" style="border-color:#06b6d4;">
+      <div style="font-size:10px;color:#06b6d4;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">F — Frequency</div>
+      <div style="font-size:11px;color:#94a3b8;">Quanti ordini distinti ha fatto. Score 5 = acquista spesso.</div>
+    </div>
+    <div class="chart-box" style="border-color:#34d399;">
+      <div style="font-size:10px;color:#34d399;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">M — Monetary</div>
+      <div style="font-size:11px;color:#94a3b8;">Valore totale speso. Score 5 = spende di più.</div>
+    </div>
+    <div class="chart-box" style="border-color:#fbbf24;">
+      <div style="font-size:10px;color:#fbbf24;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">RFM Score</div>
+      <div style="font-size:11px;color:#94a3b8;">Somma R+F+M (max 15). Score ≥13 = Champion.</div>
+    </div>
+    <div class="chart-box" style="border-color:#f87171;">
+      <div style="font-size:10px;color:#f87171;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">At Risk</div>
+      <div style="font-size:11px;color:#94a3b8;">Clienti con alta frequenza ma non acquistano da tempo. Riattivare.</div>
+    </div>
+  </div>
+
+  <div class="chart-box" style="margin-bottom:16px;">
+    <h3>Top 20 Clienti per RFM Score</h3>
+    <div class="table-wrap">
+    <table id="tableRfm"></table>
+    </div>
+  </div>
+
+  <div class="chart-row cols2">
+    <div class="chart-box">
+      <h3>Top clienti ricorsivi — n° ordini</h3>
+      <canvas id="chartRecurring"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Champions — ricavo per cliente</h3>
+      <canvas id="chartChampions"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE 4: PRODOTTI & GEO ═══════════════ -->
+<div class="page" id="page-products">
+  <div class="section-title">Prodotti &amp; Area Geografica</div>
+
+  <div class="chart-row cols2">
+    <div class="chart-box">
+      <h3>Top prodotti per ricavo (€)</h3>
+      <canvas id="chartProd"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Top province per ricavo (€)</h3>
+      <canvas id="chartGeo"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-row cols2">
+    <div class="chart-box">
+      <h3>Top prodotti — % sul totale ricavo</h3>
+      <canvas id="chartProdPie"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Top province — progressione ricavo</h3>
+      <div class="table-wrap" style="margin-top:8px;" id="geoProgress"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───
+const D = {
+  kpis: {"fatturato_totale":113536.89,"fatturato_ricorsivo":34870.17,"fatturato_onetime":78666.72,"pct_ricorsivo":30.7,"clienti_totali":1151,"clienti_ricorsivi":121,"ordini_totali":1348,"avg_order_value":84.23},
+  monthly: [{"YM":"2024-01","Ricavo":7666.2,"Ordini":75},{"YM":"2024-02","Ricavo":4530.2,"Ordini":64},{"YM":"2024-03","Ricavo":4081.2,"Ordini":56},{"YM":"2024-04","Ricavo":4176.65,"Ordini":44},{"YM":"2024-05","Ricavo":2535.1,"Ordini":36},{"YM":"2024-06","Ricavo":3327.1,"Ordini":43},{"YM":"2024-07","Ricavo":2916.23,"Ordini":39},{"YM":"2024-08","Ricavo":3053.92,"Ordini":39},{"YM":"2024-09","Ricavo":5407.45,"Ordini":58},{"YM":"2024-10","Ricavo":6207.12,"Ordini":83},{"YM":"2024-11","Ricavo":8345.6,"Ordini":110},{"YM":"2024-12","Ricavo":3846.07,"Ordini":53},{"YM":"2025-01","Ricavo":6512.32,"Ordini":81},{"YM":"2025-02","Ricavo":4182.72,"Ordini":52},{"YM":"2025-03","Ricavo":3091.95,"Ordini":41},{"YM":"2025-04","Ricavo":3243.08,"Ordini":29},{"YM":"2025-05","Ricavo":3993.4,"Ordini":43},{"YM":"2025-06","Ricavo":1964.0,"Ordini":20},{"YM":"2025-07","Ricavo":3193.25,"Ordini":32},{"YM":"2025-08","Ricavo":2031.0,"Ordini":28},{"YM":"2025-09","Ricavo":3549.0,"Ordini":32},{"YM":"2025-10","Ricavo":3323.8,"Ordini":34},{"YM":"2025-11","Ricavo":6490.83,"Ordini":67},{"YM":"2025-12","Ricavo":3056.3,"Ordini":43},{"YM":"2026-01","Ricavo":3241.8,"Ordini":40},{"YM":"2026-02","Ricavo":2728.7,"Ordini":33},{"YM":"2026-03","Ricavo":1383.0,"Ordini":16},{"YM":"2026-04","Ricavo":1645.8,"Ordini":23},{"YM":"2026-05","Ricavo":3813.1,"Ordini":41}],
+  top20_rfm: [{"Nome":"Seehotel Einwaller","Provincia":"N/D","Recency":115,"Frequency":7,"Monetary":982.5,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"maria rosaria arcuri","Provincia":"Cagliari","Recency":137,"Frequency":2,"Monetary":102.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"C/O Credit Agricole- Green Life","Provincia":"Parma","Recency":16,"Frequency":1,"Monetary":120.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Emanuela Fioletti","Provincia":"Brescia","Recency":172,"Frequency":2,"Monetary":393.4,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Claudio Morana","Provincia":"Torino","Recency":42,"Frequency":2,"Monetary":128.4,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Cinzia Volpato","Provincia":"Treviso","Recency":33,"Frequency":2,"Monetary":160.8,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"St. Sindaco","Provincia":"Bologna","Recency":137,"Frequency":2,"Monetary":218.4,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Giuseppe Salvaggiani","Provincia":"Genova","Recency":100,"Frequency":4,"Monetary":243.2,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Pierangela Fleri","Provincia":"Messina","Recency":135,"Frequency":2,"Monetary":210.2,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Alessandra Sperotto","Provincia":"Treviso","Recency":178,"Frequency":3,"Monetary":1059.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"stefania arzente","Provincia":"Catanzaro","Recency":13,"Frequency":2,"Monetary":155.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Silvia Di Liddo","Provincia":"Roma","Recency":42,"Frequency":1,"Monetary":120.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"ROBERTA CRESPI","Provincia":"Milano","Recency":131,"Frequency":1,"Monetary":156.8,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Alessio Gabriele","Provincia":"Roma","Recency":178,"Frequency":4,"Monetary":145.75,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Paola Grazia FRIGERIO","Provincia":"Monza e della Brianza","Recency":15,"Frequency":3,"Monetary":171.6,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"PAOLA BETTAGLI","Provincia":"Prato","Recency":178,"Frequency":2,"Monetary":120.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"NORA LISA PASSONI","Provincia":"Milano","Recency":9,"Frequency":2,"Monetary":112.0,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"Liverani & Co","Provincia":"Ravenna","Recency":15,"Frequency":4,"Monetary":693.4,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"alba daniela cesaratto","Provincia":"Lucca","Recency":14,"Frequency":2,"Monetary":156.8,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"},{"Nome":"A.MATIC S.R.L.","Provincia":"Lecco","Recency":133,"Frequency":2,"Monetary":166.4,"R_score":5,"F_score":5,"M_score":5,"RFM_Score":15,"Segment":"Champions"}],
+  top20_clv: [{"Nome":"Patrizia seveso","Provincia":"Monza e della Brianza","Num_Ordini":14,"Totale_Ricavo":2085.0,"Giorni_Attivo":613},{"Nome":"GEELONG LEATHER ITALY SRL","Provincia":"Pisa","Num_Ordini":4,"Totale_Ricavo":1559.0,"Giorni_Attivo":847},{"Nome":"Krio Technology Service srl","Provincia":"Roma","Num_Ordini":1,"Totale_Ricavo":1330.0,"Giorni_Attivo":0},{"Nome":"Krio Technology Service srl","Provincia":"Roma","Num_Ordini":1,"Totale_Ricavo":1330.0,"Giorni_Attivo":0},{"Nome":"Hotel Casa Poli s.r.l.","Provincia":"Mantova","Num_Ordini":2,"Totale_Ricavo":1240.0,"Giorni_Attivo":559},{"Nome":"Alessandra Sperotto","Provincia":"Treviso","Num_Ordini":3,"Totale_Ricavo":1059.0,"Giorni_Attivo":528},{"Nome":"Seehotel Einwaller","Provincia":"N/D","Num_Ordini":7,"Totale_Ricavo":982.5,"Giorni_Attivo":690},{"Nome":"TRADEX SRL","Provincia":"Imperia","Num_Ordini":3,"Totale_Ricavo":876.8,"Giorni_Attivo":320},{"Nome":"Francesca Ghidini","Provincia":"Parma","Num_Ordini":7,"Totale_Ricavo":852.8,"Giorni_Attivo":759},{"Nome":"BENEDETTI GIACOMO Agente","Provincia":"Pistoia","Num_Ordini":1,"Totale_Ricavo":770.1,"Giorni_Attivo":0},{"Nome":"FARCOZ COUTURE SRL","Provincia":"Aosta","Num_Ordini":2,"Totale_Ricavo":711.0,"Giorni_Attivo":546},{"Nome":"Krio Technology Service srl","Provincia":"Reggio Emilia","Num_Ordini":1,"Totale_Ricavo":697.84,"Giorni_Attivo":0},{"Nome":"Liverani & Co","Provincia":"Ravenna","Num_Ordini":4,"Totale_Ricavo":693.4,"Giorni_Attivo":824},{"Nome":"Polos di Capezzani Giovanni","Provincia":"Fermo","Num_Ordini":3,"Totale_Ricavo":683.0,"Giorni_Attivo":172},{"Nome":"SILVIA LANDONI","Provincia":"Firenze","Num_Ordini":4,"Totale_Ricavo":681.0,"Giorni_Attivo":442},{"Nome":"Krio Technology Service srl","Provincia":"RE","Num_Ordini":1,"Totale_Ricavo":664.9,"Giorni_Attivo":0},{"Nome":"CAMA S.r.l.","Provincia":"Como","Num_Ordini":5,"Totale_Ricavo":664.52,"Giorni_Attivo":421},{"Nome":"IOLANDACIRA SOLOBELLO","Provincia":"Napoli","Num_Ordini":3,"Totale_Ricavo":649.0,"Giorni_Attivo":287},{"Nome":"Edama UAB","Provincia":"N/D","Num_Ordini":2,"Totale_Ricavo":583.0,"Giorni_Attivo":410},{"Nome":"Elisa Valdegamberi","Provincia":"Vicenza","Num_Ordini":2,"Totale_Ricavo":540.0,"Giorni_Attivo":728}],
+  prodotti: [{"Articolo":"Nero Divino - refill","Ricavo":17723.25,"Qty":288},{"Articolo":"Tabacco 1815 - refill","Ricavo":7317.13,"Qty":117},{"Articolo":"Incenso Imperiale - refill","Ricavo":3898.52,"Qty":68},{"Articolo":"Borgo degli Agrumi - refill","Ricavo":3866.25,"Qty":63},{"Articolo":"Nero Divino - refill con bastoncini","Ricavo":3780.0,"Qty":90},{"Articolo":"Pura Ambra - refill","Ricavo":3777.1,"Qty":46},{"Articolo":"NERO DIVINO E ROSSO DEI MEDICI IN REGALO","Ricavo":3485.0,"Qty":41},{"Articolo":"Tabacco 1815 - ml. 500 con bastoncini","Ricavo":2581.0,"Qty":79},{"Articolo":"Nero Divino - ml. 250","Ricavo":2465.6,"Qty":127},{"Articolo":"Bianco Divino - refill","Ricavo":2448.29,"Qty":47},{"Articolo":"Tabacco 1815 - refill con bastoncini","Ricavo":2305.6,"Qty":42},{"Articolo":"Offerta Nero divino 1Lt","Ricavo":2304.0,"Qty":26}],
+  geo: [{"Provincia":"Roma","Ricavo":8362.15,"Clienti":49},{"Provincia":"Milano","Ricavo":4944.85,"Clienti":46},{"Provincia":"Verona","Ricavo":3376.25,"Clienti":26},{"Provincia":"Firenze","Ricavo":3325.5,"Clienti":31},{"Provincia":"Mantova","Ricavo":2968.4,"Clienti":15},{"Provincia":"Treviso","Ricavo":2953.35,"Clienti":16},{"Provincia":"Monza e della Brianza","Ricavo":2658.2,"Clienti":5},{"Provincia":"Brescia","Ricavo":2641.9,"Clienti":18},{"Provincia":"Torino","Ricavo":2238.0,"Clienti":20},{"Provincia":"Bologna","Ricavo":1895.3,"Clienti":17},{"Provincia":"Napoli","Ricavo":1888.95,"Clienti":13},{"Provincia":"Genova","Ricavo":1836.0,"Clienti":19},{"Provincia":"Parma","Ricavo":1818.6,"Clienti":11},{"Provincia":"Pisa","Ricavo":1805.3,"Clienti":4},{"Provincia":"Ravenna","Ricavo":1432.0,"Clienti":8}],
+  segments: [{"Segment":"Champions","Clienti":174,"Ricavo":43105.02},{"Segment":"Loyal","Clienti":299,"Ricavo":24573.6},{"Segment":"Recent","Clienti":234,"Ricavo":16636.91},{"Segment":"Promising","Clienti":62,"Ricavo":8902.9},{"Segment":"Others","Clienti":349,"Ricavo":18439.86},{"Segment":"At Risk","Clienti":33,"Ricavo":1878.6}]
+};
+
+// ─── NAV ───
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ─── CHART DEFAULTS ───
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#1e2235';
+Chart.defaults.font.family = 'Segoe UI, system-ui, sans-serif';
+Chart.defaults.font.size = 11;
+
+const pal = ['#7c6af7','#06b6d4','#34d399','#fbbf24','#f87171','#a78bfa','#38bdf8','#6ee7b7','#fde68a','#fca5a5'];
+
+// ─── OVERVIEW CHARTS ───
+new Chart(document.getElementById('chartMonthly'), {
+  type: 'bar',
+  data: {
+    labels: D.monthly.map(m => m.YM.replace('20','')),
+    datasets: [{
+      label: 'Ricavo (€)',
+      data: D.monthly.map(m => m.Ricavo),
+      backgroundColor: D.monthly.map((m,i) => m.YM.startsWith('2026') ? '#7c6af7' : m.YM.startsWith('2025') ? '#3b82f6' : '#06b6d4'),
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => '€ ' + c.raw.toLocaleString('it-IT', {maximumFractionDigits:0}) } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1e2235' }, ticks: { callback: v => '€' + (v/1000).toFixed(0) + 'k' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('chartDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Ricorsivo', 'One-time'],
+    datasets: [{ data: [D.kpis.fatturato_ricorsivo, D.kpis.fatturato_onetime], backgroundColor: ['#7c6af7','#1e2235'], borderWidth: 0, hoverOffset: 6 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '72%',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => c.label + ': € ' + c.raw.toLocaleString('it-IT', {maximumFractionDigits:0}) + ' (' + (c.raw/D.kpis.fatturato_totale*100).toFixed(1) + '%)' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('chartSegBar'), {
+  type: 'bar',
+  data: {
+    labels: D.segments.map(s => s.Segment),
+    datasets: [{ label: 'Clienti', data: D.segments.map(s => s.Clienti), backgroundColor: pal, borderRadius: 4 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: { x: { grid: { color: '#1e2235' } }, y: { grid: { display: false } } }
+  }
+});
+
+new Chart(document.getElementById('chartSegPie'), {
+  type: 'doughnut',
+  data: {
+    labels: D.segments.map(s => s.Segment),
+    datasets: [{ data: D.segments.map(s => s.Ricavo), backgroundColor: pal, borderWidth: 0 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { position: 'bottom', labels: { padding: 10, boxWidth: 10 } },
+      tooltip: { callbacks: { label: c => c.label + ': € ' + c.raw.toLocaleString('it-IT', {maximumFractionDigits:0}) } } }
+  }
+});
+
+// ─── CLV CHARTS ───
+const clv15 = D.top20_clv.slice(0,15);
+new Chart(document.getElementById('chartClvBar'), {
+  type: 'bar',
+  data: {
+    labels: clv15.map(c => c.Nome.substring(0,22)),
+    datasets: [{ label: '€ Ricavo', data: clv15.map(c => c.Totale_Ricavo), backgroundColor: pal[0], borderRadius: 3 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, indexAxis: 'y',
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => '€ ' + c.raw.toLocaleString('it-IT', {maximumFractionDigits:0}) } } },
+    scales: { x: { grid: { color: '#1e2235' }, ticks: { callback: v => '€'+v } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+  }
+});
+
+new Chart(document.getElementById('chartOrderDist'), {
+  type: 'bar',
+  data: {
+    labels: ['1 ordine','2 ordini','3 ordini','4 ordini','5+ ordini'],
+    datasets: [{
+      label: 'Clienti',
+      data: [
+        D.top20_clv.filter(c=>c.Num_Ordini===1).length,
+        D.top20_clv.filter(c=>c.Num_Ordini===2).length,
+        D.top20_clv.filter(c=>c.Num_Ordini===3).length,
+        D.top20_clv.filter(c=>c.Num_Ordini===4).length,
+        D.top20_clv.filter(c=>c.Num_Ordini>=5).length,
+      ],
+      backgroundColor: pal, borderRadius: 4
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { display: false } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: '#1e2235' } } }
+  }
+});
+
+// CLV Table
+const tClv = document.getElementById('tableClv');
+tClv.innerHTML = `<thead><tr><th>#</th><th>Cliente</th><th>Provincia</th><th>Ordini</th><th>Ricavo Totale</th><th>Giorni Attivo</th><th>AOV</th></tr></thead>`;
+const tbodyClv = document.createElement('tbody');
+D.top20_clv.forEach((c,i) => {
+  const aov = c.Num_Ordini > 0 ? (c.Totale_Ricavo / c.Num_Ordini).toFixed(0) : '-';
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td style="color:#7c6af7;font-weight:700">${i+1}</td><td style="font-weight:600;color:#e2e8f0">${c.Nome}</td><td>${c.Provincia}</td><td style="text-align:center"><span style="background:#1e2235;padding:2px 8px;border-radius:20px;font-weight:700;color:#a78bfa">${c.Num_Ordini}</span></td><td style="font-weight:700;color:#34d399">€ ${c.Totale_Ricavo.toLocaleString('it-IT',{maximumFractionDigits:0})}</td><td>${c.Giorni_Attivo > 0 ? c.Giorni_Attivo + ' gg' : '—'}</td><td>€ ${aov}</td>`;
+  tbodyClv.appendChild(tr);
+});
+tClv.appendChild(tbodyClv);
+
+// ─── RFM TABLE ───
+const tRfm = document.getElementById('tableRfm');
+tRfm.innerHTML = `<thead><tr><th>#</th><th>Cliente</th><th>Provincia</th><th>Recency (gg)</th><th>Frequency</th><th>Monetary</th><th>R</th><th>F</th><th>M</th><th>Score</th><th>Segmento</th></tr></thead>`;
+const tbodyRfm = document.createElement('tbody');
+D.top20_rfm.forEach((c,i) => {
+  const segClass = 'badge-' + c.Segment.toLowerCase().replace(' ','-');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td style="color:#7c6af7;font-weight:700">${i+1}</td><td style="font-weight:600;color:#e2e8f0">${c.Nome}</td><td>${c.Provincia}</td><td>${c.Recency}</td><td>${c.Frequency}</td><td>€ ${c.Monetary.toLocaleString('it-IT',{maximumFractionDigits:0})}</td><td style="text-align:center;color:#06b6d4;font-weight:700">${c.R_score}</td><td style="text-align:center;color:#34d399;font-weight:700">${c.F_score}</td><td style="text-align:center;color:#fbbf24;font-weight:700">${c.M_score}</td><td style="text-align:center;font-size:16px;font-weight:800;color:#a78bfa">${c.RFM_Score}</td><td><span class="badge ${segClass}">${c.Segment}</span></td>`;
+  tbodyRfm.appendChild(tr);
+});
+tRfm.appendChild(tbodyRfm);
+
+// Recurring bar
+const recData = [
+  {nome:'Patrizia Seveso',ordini:14},
+  {nome:'Seehotel Einwaller',ordini:7},
+  {nome:'Francesca Ghidini',ordini:7},
+  {nome:'CAMA S.r.l.',ordini:5},
+  {nome:'Ivan Venturelli',ordini:5},
+  {nome:'Michele Ros',ordini:5},
+  {nome:'GEELONG LEATHER',ordini:4},
+  {nome:'Liverani & Co',ordini:4},
+  {nome:'Alessio Gabriele',ordini:4},
+  {nome:'Giuseppe Salvaggiani',ordini:4},
+];
+
+new Chart(document.getElementById('chartRecurring'), {
+  type: 'bar',
+  data: {
+    labels: recData.map(r => r.nome.substring(0,20)),
+    datasets: [{ label: 'N° ordini', data: recData.map(r => r.ordini), backgroundColor: '#7c6af7', borderRadius: 4 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: { x: { grid: { color: '#1e2235' } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+  }
+});
+
+new Chart(document.getElementById('chartChampions'), {
+  type: 'bar',
+  data: {
+    labels: D.top20_rfm.slice(0,10).map(c => c.Nome.substring(0,18)),
+    datasets: [{ label: '€ Ricavo', data: D.top20_rfm.slice(0,10).map(c => c.Monetary), backgroundColor: pal, borderRadius: 4 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, indexAxis: 'y',
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => '€ ' + c.raw.toLocaleString('it-IT',{maximumFractionDigits:0}) } } },
+    scales: { x: { grid: { color: '#1e2235' }, ticks: { callback: v => '€'+v } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+  }
+});
+
+// ─── PRODOTTI & GEO ───
+new Chart(document.getElementById('chartProd'), {
+  type: 'bar',
+  data: {
+    labels: D.prodotti.map(p => p.Articolo.substring(0,28)),
+    datasets: [{ label: '€', data: D.prodotti.map(p => p.Ricavo), backgroundColor: pal[0], borderRadius: 3 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, indexAxis: 'y',
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => '€ ' + c.raw.toLocaleString('it-IT',{maximumFractionDigits:0}) } } },
+    scales: { x: { grid: { color: '#1e2235' }, ticks: { callback: v => '€'+v } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+  }
+});
+
+new Chart(document.getElementById('chartGeo'), {
+  type: 'bar',
+  data: {
+    labels: D.geo.map(g => g.Provincia),
+    datasets: [{ label: '€', data: D.geo.map(g => g.Ricavo), backgroundColor: pal[1], borderRadius: 3 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true, indexAxis: 'y',
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => '€ ' + c.raw.toLocaleString('it-IT',{maximumFractionDigits:0}) } } },
+    scales: { x: { grid: { color: '#1e2235' }, ticks: { callback: v => '€'+v } }, y: { grid: { display: false } } }
+  }
+});
+
+new Chart(document.getElementById('chartProdPie'), {
+  type: 'doughnut',
+  data: {
+    labels: D.prodotti.map(p => p.Articolo.substring(0,22)),
+    datasets: [{ data: D.prodotti.map(p => p.Ricavo), backgroundColor: pal, borderWidth: 0 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 8, boxWidth: 10, font: { size: 10 } } },
+      tooltip: { callbacks: { label: c => c.label + ': € ' + c.raw.toLocaleString('it-IT',{maximumFractionDigits:0}) + ' (' + (c.raw/D.kpis.fatturato_totale*100).toFixed(1) + '%)' } }
+    }
+  }
+});
+
+// Geo progress bars
+const maxGeo = D.geo[0].Ricavo;
+const geoDiv = document.getElementById('geoProgress');
+D.geo.forEach(g => {
+  const pct = (g.Ricavo / maxGeo * 100).toFixed(0);
+  geoDiv.innerHTML += `<div class="prog-row">
+    <div class="prog-label">${g.Provincia}</div>
+    <div class="prog-bar-wrap"><div class="prog-bar" style="width:${pct}%"></div></div>
+    <div class="prog-val">€ ${g.Ricavo.toLocaleString('it-IT',{maximumFractionDigits:0})}</div>
+  </div>`;
+});
+
+</script>
+</body>
+</html>
